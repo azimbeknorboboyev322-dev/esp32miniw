@@ -1,0 +1,50 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.27.4'
+
+      - name: Android loyihasini yaratish
+        run: flutter create --platforms=android --org uz.azim --project-name esp32_logger .
+
+      - name: Bluetooth ruxsatlarini qo'shish
+        run: python3 scripts/add_permissions.py
+
+      - run: flutter pub get
+
+      - name: APK yig'ish
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk ESP32-Logger.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ESP32-Logger
+          path: ESP32-Logger.apk
+
+      - name: Releases bo'limiga joylash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest ESP32-Logger.apk --title "ESP32 Logger (oxirgi versiya)" --notes "Avtomatik yig'ilgan APK"
